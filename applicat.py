@@ -1,5 +1,7 @@
 from flask import Flask, render_template, request
 from app.predict_heart_disease import predict
+from app.generate_report import build_summary_prompt
+from llm.summarizer import get_medical_summary
 
 app = Flask(__name__)
 
@@ -7,7 +9,7 @@ app = Flask(__name__)
 def home():
     if request.method == "POST":
         try:
-            # Get form data & convert to proper types
+            # Collect patient input from form
             patient_input = {
                 'restingBP': int(request.form['restingBP']),
                 'serumcholestrol': int(request.form['serumcholestrol']),
@@ -22,13 +24,21 @@ def home():
                 'noofmajorvessels_2': int(request.form['noofmajorvessels_2'])
             }
 
-            # Prediction only
+            # Step 1: Make prediction
             prediction = predict(patient_input)
 
-            return render_template("result.html", prediction=prediction)
+            # Step 2: Build prompt for LLM
+            prompt = build_summary_prompt(patient_input, prediction)
+
+            # Step 3: Generate summary with BioGPT
+            summary = get_medical_summary(prompt)
+
+            # Step 4: Render both prediction and summary to template
+            return render_template("result.html", prediction=prediction, summary=summary)
 
         except Exception as e:
             return f"Error: {str(e)}"
+
     return render_template("index.html")
 
 
